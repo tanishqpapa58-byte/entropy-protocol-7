@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>ENTROPY PROTOCOL - Tactical Update</title>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;700&display=swap');
+
+:root {
+    --bg-color: #1a1b1e;
+    --ui-bg: rgba(30, 34, 40, 0.95);
+    --ui-border: #4a4f5a;
+    --accent: #ffaa00;
+    --danger: #e63946;
+    --text-main: #e0e6ed;
+    --text-dim: #94a3b8;
+}
+
+body {
+    margin: 0;
+    overflow: hidden;
+    background: var(--bg-color);
+    font-family: 'Roboto Mono', monospace;
+    color: var(--text-main);
+    user-select: none;
+    touch-action: none;
+}
+
+canvas { display: block; }
+
+/* ===== UI ===== */
+#ui-layer {
+    position: absolute;
+    inset: 0;
+    padding: 12px;
+    pointer-events: none;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.hud-panel {
+    background: var(--ui-bg);
+    border: 1px solid var(--ui-border);
+    padding: 8px 14px;
+    border-radius: 4px;
+    pointer-events: auto;
+}
+
+.hud-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.stat-label {
+    font-size: 0.65rem;
+    color: var(--text-dim);
+    text-transform: uppercase;
+}
+
+.stat-value {
+    font-size: 1.2rem;
+    font-weight: 700;
+}
+
+.entropy-wrapper {
+    position: absolute;
+    top: 60px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(90vw, 400px);
+    background: var(--ui-bg);
+    border: 1px solid var(--ui-border);
+    padding: 8px;
+}
+
+.bar-container {
+    height: 14px;
+    background: #0f1115;
+    border: 1px solid #333;
+}
+
+.bar-fill {
+    height: 100%;
+    width: 0%;
+    background: repeating-linear-gradient(
+        -45deg,
+        var(--accent),
+        var(--accent) 5px,
+        #cc8800 5px,
+        #cc8800 10px
+    );
+}
+
+.bar-fill.critical { background: var(--danger); }
+
+/* ===== MENU ===== */
+#main-menu, #game-over {
+    position: absolute;
+    inset: 0;
+    background: rgba(15,17,21,0.95);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 200;
+}
+
+h1 {
+    font-size: clamp(2rem, 8vw, 3rem);
+    color: var(--accent);
+    margin-bottom: 10px;
+}
+
+.subtitle {
+    color: var(--text-dim);
+    margin-bottom: 30px;
+}
+
+.btn-main {
+    background: var(--accent);
+    color: #111;
+    border: none;
+    padding: 14px 36px;
+    font-size: 1.1rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+/* ===== UPGRADE ===== */
+#upgrade-screen {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.85);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 150;
+}
+
+.cards-container {
+    display: flex;
+    gap: 15px;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+.card {
+    width: min(85vw, 240px);
+    background: var(--ui-bg);
+    border: 1px solid var(--ui-border);
+    padding: 18px;
+    cursor: pointer;
+}
+
+.card h3 { color: var(--accent); font-size: 1rem; }
+
+/* ===== MOBILE CONTROLS ===== */
+#mobile-controls {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 50;
+}
+
+.joystick {
+    position: absolute;
+    bottom: 20px;
+    left: 20px;
+    width: 120px;
+    height: 120px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.05);
+    border: 2px solid rgba(255,255,255,0.2);
+    pointer-events: auto;
+}
+
+.joystick-knob {
+    position: absolute;
+    width: 48px;
+    height: 48px;
+    left: 36px;
+    top: 36px;
+    border-radius: 50%;
+    background: var(--accent);
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+<div id="ui-layer" style="display:none;">
+    <div class="hud-top">
+        <div class="hud-panel">
+            <span class="stat-label">Time</span>
+            <span class="stat-value" id="score-display">00:00</span>
+        </div>
+
+        <div class="hud-panel">
+            <span class="stat-label">Level</span>
+            <span class="stat-value" id="level-display">1</span>
+        </div>
+    </div>
+
+    <div class="entropy-wrapper">
+        <div style="display:flex;justify-content:space-between;">
+            <span class="stat-label">Integrity</span>
+            <span class="stat-label" id="entropy-val">100%</span>
+        </div>
+        <div class="bar-container">
+            <div class="bar-fill" id="entropy-bar"></div>
+        </div>
+    </div>
+</div>
+
+<div id="main-menu">
+    <h1>ENTROPY PROTOCOL</h1>
+    <div class="subtitle">TACTICAL SURVIVAL</div>
+    <button class="btn-main" onclick="startGame()">DEPLOY</button>
+</div>
+
+<div id="upgrade-screen">
+    <h2 style="color:white;">SYSTEM INTERRUPT</h2>
+    <div class="cards-container" id="cards-container"></div>
+</div>
+
+<div id="game-over">
+    <h1 style="color:#e63946;">MIA / KIA</h1>
+    <button class="btn-main" onclick="location.reload()">REDEPLOY</button>
+</div>
+
+<div id="mobile-controls">
+    <div class="joystick" id="joystick">
+        <div class="joystick-knob" id="knob"></div>
+    </div>
+</div>
+
+<script>
+/* === MOBILE INPUT === */
+const Input = { keys:{}, mouse:{x:0,y:0} };
+
+const joystick = document.getElementById("joystick");
+const knob = document.getElementById("knob");
+
+let active=false, dx=0, dy=0;
+
+function updateKeys(){
+    Input.keys.w = dy < -0.3;
+    Input.keys.s = dy > 0.3;
+    Input.keys.a = dx < -0.3;
+    Input.keys.d = dx > 0.3;
+}
+
+joystick.addEventListener("touchstart",()=>active=true);
+joystick.addEventListener("touchend",()=>{
+    active=false; dx=dy=0;
+    knob.style.transform="translate(0,0)";
+    updateKeys();
+});
+
+joystick.addEventListener("touchmove",e=>{
+    if(!active) return;
+    const r=joystick.getBoundingClientRect();
+    const t=e.touches[0];
+    let x=t.clientX-(r.left+r.width/2);
+    let y=t.clientY-(r.top+r.height/2);
+    const m=40;
+    const d=Math.hypot(x,y);
+    if(d>m){ x*=m/d; y*=m/d; }
+    dx=x/m; dy=y/m;
+    knob.style.transform=`translate(${x}px,${y}px)`;
+    updateKeys();
+});
+</script>
+
+</body>
+</html>
